@@ -3,10 +3,10 @@ Contributors: artprojectgroup
 Donate link: https://artprojectgroup.es/tienda/donacion
 Tags: Art Project Group, APG, Plugins, WooCommerce, e-Commerce, Commerce, Shop, Virtual shop, SMS, SMS notifications, SMS gateway, VoipStunt, Solutions Infini, Twilio, Twizo, Clickatell, Clockwork, BulkSMS, OPEN DND, Moreify, MSG91, mVaayoo, Nexmo, Esebun Business (Enterprise & Developers only), iSMS Malaysia, SMS Lane (Transactional SMS only), SMS Country, LabsMobile Spain, Plivo, VoipBusterPro, VoipBuster, SMS Discount, SIP Discount, Spring Edge, Custom Order Statuses & Actions, WooCommerce Order Status & Actions Manager, WooCommerce Advance Order Status, WooCommerce Sequential Order Numbers Pro, WPML
 Requires at least: 3.8
-Tested up to: 4.7.5
-Stable tag: 2.12.1.2
+Tested up to: 4.8
+Stable tag: 2.12.1.3
 WC requires at least: 2.1
-WC tested up to: 3.0.5
+WC tested up to: 3.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -113,6 +113,8 @@ If you need help to configuring or installing **WooCommerce - APG SMS Notificati
 1. Screenshot of WooCommerce - APG SMS Notifications.
 
 == Changelog ==
+= 2.12.1.3 =
+* Fixed localization.
 = 2.12.1.2 =
 * BulkSMS API URL updated.
 = 2.12.1.1 =
@@ -128,7 +130,7 @@ If you need help to configuring or installing **WooCommerce - APG SMS Notificati
 * Updated screenshot.
 = 2.11 =
 * Fixed WPML compatibility.
-* Added support for Twizo **Update sponsored by [Twizo](https://www.twizo.com)**.
+* Added support for Twizo. **Update sponsored by [Twizo](https://www.twizo.com)**.
 = 2.10.1 =
 * Support for multisite installation.
 = 2.10 =
@@ -138,7 +140,7 @@ If you need help to configuring or installing **WooCommerce - APG SMS Notificati
 * BulkSMS API URL updated.
 = 2.8 =
 * Fixed various errors.
-* French language translation thanks to ([**Studios Jurdan**](http://www.jurdan.biz)).
+* French language translation thanks to [**Studios Jurdan**](http://www.jurdan.biz).
 = 2.7.11 =
 * BulkSMS API URL updated.
 = 2.7.10 =
@@ -169,7 +171,7 @@ If you need help to configuring or installing **WooCommerce - APG SMS Notificati
 * Updated font package. New Google+ icon.
 * Updated translations.
 = 2.7.6 =
-* Added suppor for WPML. **Modification requested on [WordPress.org](https://wordpress.org/support/topic/wpml-compatibility-66)**.
+* Added support for WPML. **Modification requested on [WordPress.org](https://wordpress.org/support/topic/wpml-compatibility-66)**.
 * Added support for Spring Edge. **Update sponsored by [Spring Edge](http://springedge.com/)**.
 = 2.7.5.1 =
 * Fixed small JavaScript bug that not select correctly the configured provider.
@@ -286,7 +288,7 @@ If you need help to configuring or installing **WooCommerce - APG SMS Notificati
 = 0.8.6 =
 * Fixed message enconding.
 = 0.8.5 =
-* Modificaciones menores del código.
+* Minor code fixes.
 = 0.8.4 =
 * Fixed font icons bug.
 = 0.8.3 =
@@ -317,15 +319,15 @@ If you need help to configuring or installing **WooCommerce - APG SMS Notificati
 = 0.3.1 =
 * Fixed small bug in the code.
 = 0.3 =
-* Improved code that checks the international code.
+* Added support for customer notes.
 = 0.2 =
-* Mejorado el código que comprueba el código internacional.
+* Improved code that checks the international code.
 = 0.1 =
 * Initial version.
 
 == Upgrade Notice ==
-= 2.12.1.2 =
-* BulkSMS API URL updated.
+= 2.12.1.3 =
+* Fixed localization.
 
 == Translations ==
 * *English*: by [**Art Project Group**](https://artprojectgroup.es/) (default language).
