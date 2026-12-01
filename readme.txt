@@ -1,23 +1,24 @@
 === WC - APG SMS Notifications ===
 Contributors: artprojectgroup
-Donate link: https://artprojectgroup.es/tienda/donacion
-Tags: Art Project Group, APG, Plugins, WooCommerce, e-Commerce, Commerce, Shop, Virtual shop, SMS, SMS notifications, SMS gateway, VoipStunt, Solutions Infini, Twilio, Twizo, Clickatell, Clockwork, BulkSMS, MobTexting, Moreify, MSG91, mVaayoo, Nexmo, Esebun Business (Enterprise & Developers only), iSMS Malaysia, SMS Lane (Transactional SMS only), SMS Country, LabsMobile, Plivo, VoipBusterPro, VoipBuster, SMS Discount, SIP Discount, Spring Edge, MSGWOW, Routee, Adlinks Labs, BulkGate, WooCommerce Sequential Order Numbers Pro, WPML, Altiria, sendSMS.ro, WhatsApp Message By WA Api
-Requires at least: 3.8
-Tested up to: 6.3
-Stable tag: 2.26.1
-WC requires at least: 2.1
-WC tested up to: 8.5.1
-License: GPLv3
-License URI: http://www.gnu.org/licenses/gpl-3.0.html
+Donate link: https://artprojectgroup.com/shop/donation
+Tags: SMS notifications, SMS gateway, SMS messages
+Requires at least: 5.0
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 4.0.2
+WC requires at least: 5.6
+WC tested up to: 11.3.1
+License: GNU General Public License v3 or later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Add to your WooCommerce store SMS notifications to your customers when order status changed.
+Add to your WooCommerce store SMS notifications to your customers when the order status changes.
 
 == Description ==
-**IMPORTANT: *WC - APG SMS Notifications* require WooCommerce 2.1.0 or higher.**
+**IMPORTANT: *WC - APG SMS Notifications* requires WooCommerce 2.1.0 or higher.**
 
 **NOTE: WooCommerce - APG SMS Notifications is now called *WC - APG SMS Notifications*.**
 
-**WC - APG SMS Notifications** add to your WooCommerce store the possibility of send SMS notifications to customer every time the order status changed. Also notifies the owner, if you desired, when the store have a new order.
+**WC - APG SMS Notifications** adds to your WooCommerce store the possibility of sending SMS notifications to customers every time the order status changes. Also notifies the owner, if desired, when the store has a new order.
 
 = Features =
 * Support multiple SMS gateways:
@@ -29,7 +30,6 @@ Add to your WooCommerce store SMS notifications to your customers when order sta
  * [Clockwork](https://www.clockworksms.com/).
  * [iSMS Malaysia](http://www.isms.com.my/).
  * [LabsMobile](https://www.labsmobile.com/es).
- * [MobTexting](https://www.mobtexting.com).
  * [Moplet](https://moplet.com).
  * [MSG91](https://msg91.com/).
  * [Nexmo](https://www.nexmo.com).
@@ -48,18 +48,25 @@ Add to your WooCommerce store SMS notifications to your customers when order sta
  * [VoipBuster](https://www.voipbuster.com/dashboard).
  * [VoipBusterPro](https://www.voipbusterpro.com/dashboard).
  * [VoipStunt](https://www.voipstunt.com/dashboard).
-* Possibility to inform the owner or owners the store about new orders.
+* Possibility to inform the owner or owners of the store about new orders.
 * Possibility to send, or not, international SMS.
-* Possibility to notify to shipping phone number, if it’s different from the billing phone number.
-* 100% compatible with [WPML](https://wpml.org/?aid=80296&affiliate_key=m66Ss5ps0xoS).
+* Possibility to notify the shipping phone number, if it’s different from the billing phone number.
+* 100% compatible with [WPML](https://wpml.org/?aid=80296&affiliate_key=m66Ss5ps0xoS) and [Polylang](https://wordpress.org/plugins/polylang/): every message, DLT template ID and WhatsApp template can be translated, and each customer gets them in the language of their order.
 * Support for custom order statuses.
 * Support for custom order numbers from [WooCommerce Sequential Order Numbers Pro](http://www.woothemes.com/products/sequential-order-numbers-pro/) plugin.
-* Automatically inset the international prefix number, if it’s necessary, to the customer’s phone number.
-* Also notified by SMS the customer notes.
+* Normalizes phone numbers to the international E.164 format using the billing country, respecting numbers already written with + or 00. It can be turned off.
+* WhatsApp notifications through the WhatsApp Business Cloud API, with approved templates and positional parameters, in addition to SMS or instead of it with SMS as fallback.
+* SMS, WhatsApp and Telegram in their own tabs, all three at once if you like, or no SMS gateway at all to send only by WhatsApp or Telegram.
+* Telegram notifications: new orders for the owners, and order updates for the customers who join from their order.
+* Multisite: each site has its own settings and can use the network ones instead.
+* Public gateway API: add any SMS, WhatsApp or Telegram gateway from your own plugin with the *apg_sms_gateways* filter. A documented example gateway is included.
+* Public functions *apg_sms_send()* and *apg_sms_channel_ready()* to send one-off messages from other plugins through the configured gateway.
+* Failed sends are written in the WooCommerce log, with the phone number hidden.
+* Also notifies customers by SMS when a customer note is added.
 * All messages are customizable.
 * You can choose which messages to send.
 * You can delay X minutes the message for on-hold orders. 
-* You can timer every X hours the message for on-hold orders.
+* You can schedule a repeat every X hours for on-hold order messages.
 * Supports a large number of variables to personalize our messages: %id%, %order_key%, %billing_first_name%, %billing_last_name%, %billing_company%, %billing_address_1%, %billing_address_2%, %billing_city%, %billing_postcode%, %billing_country%, %billing_state%, %billing_email%, %billing_phone%, %shipping_first_name%, %shipping_last_name%, %shipping_company%, %shipping_address_1%, %shipping_address_2%, %shipping_city%, %shipping_postcode%, %shipping_country%, %shipping_state%, %shipping_method%, %shipping_method_title%, %payment_method%, %payment_method_title%, %order_discount%, %cart_discount%, %order_tax%, %order_shipping%, %order_shipping_tax%, %order_total%, %status%, %prices_include_tax%, %tax_display_cart%, %display_totals_ex_tax%, %display_cart_ex_tax%, %order_date%, %modified_date%, %customer_message%, %customer_note%, %post_status%, %shop_name%, %order_product% and %note%.
 * You can add your own custom variables.
 * Has *apg_sms_message* filter to facilitate the customization of SMS messages from third-party plugins.
@@ -67,32 +74,40 @@ Add to your WooCommerce store SMS notifications to your customers when order sta
 * Has *apg_sms_send_message* filter to prevent sending the SMS messages from third-party plugins.
 * Has *apg_sms_normalize_message* filter to prevent SMS message normalization from third-party plugins.
 * Has *apg_sms_phone_process* and *apg_sms_phone_return* filters to facilitate the phone number process from third-party plugins.
+* Has *apg_sms_phone_e164* and *apg_sms_national_lengths* filters to adjust the phone number normalization.
+* Has *apg_sms_whatsapp_template* and *apg_sms_whatsapp_api_version* filters and the *apg_sms_message_sent* action.
+* Has *apg_sms_translate_setting*, *apg_sms_order_language* and *apg_sms_owner_language* filters to translate the texts with any other translation plugin.
 * Possibility to notify multiple phone numbers via filter *apg_sms_phone_return*.
 * Once setup is fully automated.
+* Contextual help on the settings page, explaining every setting without leaving the screen.
 
 = Translations =
-* Español ([**Art Project Group**](https://artprojectgroup.es/)).
-* English ([**Art Project Group**](https://artprojectgroup.es/)).
+* Español ([**Art Project Group**](https://artprojectgroup.com/)).
+* English ([**Art Project Group**](https://artprojectgroup.com/)).
 * French ([**Studios Jurdan**](http://www.jurdan.biz)).
 
 = Technical support =
-**Art Project Group** offers [**Technical support**](https://artprojectgroup.es/tienda/ticket-de-soporte) to configure or install ***WC - APG SMS Notifications***.
+**Art Project Group** offers [**Technical support**](https://artprojectgroup.com/shop/technical-support) to configure or install ***WC - APG SMS Notifications***.
 
 = Origin =
-**WC - APG SMS Notifications** it has been programmed from the [Chirag Vora](https://profiles.wordpress.org/chirag740) request to add to WooCommerce the ability to send notifications about the order status through SMS messages.
+**WC - APG SMS Notifications** was created following a request from [Chirag Vora](https://profiles.wordpress.org/chirag740) to add to WooCommerce the ability to send notifications about the order status through SMS messages.
 
 = More information =
-On our official website you can learn more about [**WC - APG SMS Notifications**](https://artprojectgroup.es/plugins-para-woocommerce/wc-apg-sms-notifications). 
+On our official website you can learn more about [**WC - APG SMS Notifications**](https://artprojectgroup.com/woocommerce-plugins/wc-apg-sms-notifications). 
+
+You can also read the [full documentation](https://artprojectgroup.com/documentation/wc-apg-sms-notifications), with every setting explained one by one.
+
+Or try it right now in the [live demo](https://demos.artprojectgroup.com/woocommerce-apg-sms-notifications/): a complete WordPress that opens in your own browser, with the plugin already installed and set up.
 
 = Comments =
 Don’t forget to leave us your comment on:
 
-* [WC - APG SMS Notifications](https://artprojectgroup.es/plugins-para-woocommerce/wc-apg-sms-notifications) on Art Project Group.
+* [WC - APG SMS Notifications](https://artprojectgroup.com/woocommerce-plugins/wc-apg-sms-notifications) on Art Project Group.
 * [Art Project Group](https://www.facebook.com/artprojectgroup) on Facebook.
-* [@artprojectgroup](https://twitter.com/artprojectgroup) on Twitter.
+* [@artprojectgroup](https://x.com/artprojectgroup) on X.
 
 = More plugins =
-Remember that you can find more [plugins for WordPress](https://artprojectgroup.es/plugins-para-wordpress) and more [plugins for WooCommerce](https://artprojectgroup.es/plugins-para-woocommerce) on [Art Project Group](https://artprojectgroup.es) and our profile on [WordPress](https://profiles.wordpress.org/artprojectgroup/).
+Remember that you can find more [plugins for WordPress](https://artprojectgroup.com/wordpress-plugins) and more [plugins for WooCommerce](https://artprojectgroup.com/woocommerce-plugins) on [Art Project Group](https://artprojectgroup.com) and our profile on [WordPress](https://profiles.wordpress.org/artprojectgroup/).
 
 = GitHub =
 You can follow the development of this plugin on [Github](https://github.com/artprojectgroup/woocommerce-apg-sms-notifications).
@@ -104,27 +119,102 @@ You can follow the development of this plugin on [Github](https://github.com/art
  * Search **WC - APG SMS Notifications** in the search engine available on *Plugins -> Add New* and press *Install Now* button.
 2. Activate plugin through *Plugins* menu on WordPress Administration Panel.
 3. Set up plugin on *WooCommerce -> SMS Notifications* or through *Settings* button.
-4. Ready, now you can enjoy it, and if you like it and find it useful, make a [*donation*](https://artprojectgroup.es/tienda/donacion).
+4. Ready, now you can enjoy it, and if you like it and find it useful, make a [*donation*](https://artprojectgroup.com/shop/donation).
 
 == Frequently asked questions ==
-= How do you set? =
+= How do you set it up? =
 To configure the plugin simply add the data provided by each SMS gateway, which vary based on it.
 
-Also have to add the mobile phone number that’s linked to the account. 
+You also need to add the mobile phone number that is linked to the account.
 
-It should specify whether we want, or not, to receive SMS notifications for each new order in the store and if we want, or not, send international SMS.
+You should specify whether you want, or not, to receive SMS notifications for each new order in the store and whether you want, or not, to send international SMS.
 
-Finally it must be customized, if desired, the messages to be sent by SMS.
+Finally, if desired, the messages to be sent by SMS must be customized.
 
 = Support =
-If you need help to configuring or installing **WC - APG SMS Notifications**, **Art Project Group** offers its service [**Technical Support**](https://artprojectgroup.es/tienda/ticket-de-soporte). 
+If you need help configuring or installing **WC - APG SMS Notifications**, **Art Project Group** offers its [**Technical Support**](https://artprojectgroup.com/shop/technical-support) service.
 
-*In any case **Art Project Group** provides any kind of free technical support.*
+*In any case **Art Project Group** does not provide any kind of free technical support.*
 
 == Screenshots ==
-1. Screenshot of WC - APG SMS Notifications.
+1. SMS tab: the gateway, who gets a message and the message for each order status.
+2. WhatsApp tab: the WhatsApp Business Cloud API and the approved template of each message.
+3. Telegram tab: the bot, the owner chats and customer sign-up from the order.
 
 == Changelog ==
+= 4.0.2 =
+* Every text can be translated with WPML or Polylang: custom status messages, DLT template IDs and WhatsApp templates (name, language and parameters), not only the standard messages, and translations are validated like the original texts.
+* Customers get their messages in the language of their order, also when the status is changed from the dashboard or by the on-hold delay and repeat; the owner gets them in the site's main language.
+* Fixed Polylang compatibility: the messages were neither registered nor translated.
+* The strings are registered whenever the texts change, also from the network settings, after updating the plugin and when WPML or Polylang are activated.
+* New apg_sms_translate_setting, apg_sms_order_language and apg_sms_owner_language filters to work with any other translation plugin.
+* All the fields on the settings screen have the same width, password fields included, and the WhatsApp and Telegram tabs use the same width as the SMS tab.
+= 4.0.1 =
+* Fixed the message texts, which gained HTML entities every time the settings were saved.
+* Fixed the owner notification: it was not sent with only the owner message selected, and it was sent twice with the on-hold delay.
+* Custom order statuses send their message when they are selected in their own selector, and only the statuses added by other plugins are listed.
+* With no message selected in Send only these messages, all of them are sent, as the settings screen already showed.
+* Fixed messages arriving with HTML entities instead of apostrophes and ampersands on some gateways, and credentials with special characters breaking the request.
+* Fixed variables and passwords losing the characters after a percent sign when saving, such as %cart_discount%.
+* Fixed the shipping mobile field, orders without billing country being treated as international, and the order_product variable cutting accented letters.
+* The settings screen shows the saved and error notices, and the variables help shows the right syntax.
+* Security: an order's Telegram link can no longer move its notifications to another chat, and the network settings form is hardened.
+* The apg_sms_send_message filter also applies to customer notes.
+* Minor fixes and code clean-up.
+= 4.0.0 =
+* Public gateway API: add your own SMS, WhatsApp or Telegram gateway from another plugin with the apg_sms_gateways filter, with a documented example gateway. Altiria and Twilio already use it.
+* Fixed the international dial code: numbers are normalized to E.164 using the billing country, numbers typed with + or 00 are kept as they are, and a new setting turns it off.
+* New WhatsApp channel (WhatsApp Business Cloud API) with approved templates, in addition to SMS or instead of it with SMS as fallback.
+* New Telegram channel: new order messages for the owners and order updates for the customers who join from their order.
+* Multisite: network settings that each site can use instead of its own.
+* Failed sends are written in WooCommerce > Status > Logs.
+* Fixed empty messages when the order status changed from WP-CLI.
+* Public functions apg_sms_send() and apg_sms_channel_ready() to send one-off messages from other plugins, with an option to keep the text out of the debug email.
+* Fixed the MSG91 DLT template ID fields showing up with other gateways.
+* Settings in SMS, WhatsApp and Telegram tabs, and a None option in the SMS gateway selector to send only by WhatsApp or Telegram.
+* Compatible with WooCommerce 11.3.1.
+= 3.5.1 =
+* The links to the website, the documentation, the donation and the support now open in the language of whoever is looking at the screen.
+= 3.5.0 =
+* Fixed the date of the %order_date% and %modified_date% variables, which left a deprecation warning in the log on every message.
+* Compatible with WordPress 7.2 and WooCommerce 11.2.1.
+
+= 3.4.0 =
+* Contextual help on the settings page, explaining every setting without leaving the screen.
+
+= 3.3.0 =
+* Security: the settings are now validated before being saved, so the gateway host can no longer be pointed at an arbitrary server.
+* Security: Altiria now connects over HTTPS, and Twilio authenticates through a header instead of the URL.
+* Security: the debug email no longer includes your gateway credentials in clear text.
+* Twizo / Silverstreet: the provider's API servers no longer exist, so a dashboard notice now warns anyone using that gateway to switch to another one.
+* Fixed a fatal error with Routee and SMS.CX when the gateway was unreachable.
+* Fixed custom variables and order dates returning empty with HPOS enabled.
+* Fixed several PHP notices with custom order statuses and unconfigured gateways.
+* Fixed the settings page not saving for shop managers.
+* WPML: detecting WPML no longer relies on a function deprecated since WPML 3.2, so message translations keep working on WPML 5.0.
+* Compatibility with WordPress 7.2 and WooCommerce 11.1.0.
+= 3.2.0 =
+* Removed discontinued SMS gateway: MobTexting (service no longer available).
+* Migrated rebranded gateways to their current APIs: Clockwork → TextAnywhere, Solutions Infini → Kaleyra, Twizo → Silverstreet. **These gateways now require credentials from the successor provider.**
+* Renamed Nexmo to Vonage (same working endpoint).
+* Fixed sendSMS.ro: the password was not being sent.
+* Fixed SMS Discount: it was sending to the SIP Discount endpoint.
+* Fixed duplicated international dial codes (Dominican Republic, Puerto Rico, Vatican City, etc.).
+* Removed obsolete internal gateway references and code cleanup.
+* Updated translation template (.pot).
+= 3.1.0 =
+* Fixed empty order variables (*order_total*, *order_tax*, *order_shipping*, etc.) when HPOS is enabled.
+* Compatibility with WordPress 7.0 and WooCommerce 10.9.0.
+= 3.0.0 =
+* Security improvement.
+* Full code compliance with WordPress security standards.
+* Small fixes.
+= 2.27.0.2 =
+* Small fixes.
+= 2.27.0.1 =
+* Small fixes.
+= 2.27 =
++ Custom status fixes.
 = 2.26.1 =
 * Small fixes.
 * Removal of obsolete SMS providers.
@@ -457,26 +547,34 @@ If you need help to configuring or installing **WC - APG SMS Notifications**, **
 * Initial version.
 
 == Upgrade Notice ==
-= 2.26.1 =
+= 3.3.0 =
+* Security release: settings validation, HTTPS for Altiria and credentials removed from the debug email. Recommended for everyone.
+* If you use Twizo / Silverstreet, you must switch gateway: the provider's API servers no longer exist.
+= 3.2.0 =
+* Gateway cleanup and migrations. If you use Clockwork, Solutions Infini, Twizo or MobTexting, please review your SMS gateway settings: the first three now use their successor provider (TextAnywhere, Kaleyra, Silverstreet) and require new credentials; MobTexting has been removed.
+= 3.1.0 =
+* Fixed empty order variables (*order_total*, *order_tax*, etc.) when HPOS is enabled.
+= 3.0.0 =
+* Security improvement.
+* Full code compliance with WordPress security standards.
 * Small fixes.
-* Removal of obsolete SMS providers.
 
 == Translations ==
-* *English*: by [**Art Project Group**](https://artprojectgroup.es/) (default language).
-* *Español*: por [**Art Project Group**](https://artprojectgroup.es/).
+* *English*: by [**Art Project Group**](https://artprojectgroup.com/) (default language).
+* *Español*: por [**Art Project Group**](https://artprojectgroup.com/).
 * *French*: pour ([**Studios Jurdan**](http://www.jurdan.biz)).
 
 == Support ==
-Since **WC - APG SMS Notifications** is totally free, **Art Project Group** only provides payment [**Technical Support**](https://artprojectgroup.es/tienda/ticket-de-soporte) service. In any case **Art Project Group** provide any kind of free technical support.
+Since **WC - APG SMS Notifications** is totally free, **Art Project Group** only provides paid [**Technical Support**](https://artprojectgroup.com/shop/technical-support) service. In any case **Art Project Group** does not provide any kind of free technical support.
 
 == Donation ==
-Did you liked and you have proved useful **WC - APG SMS Notifications** on your website? We would appreciate a [small donation](https://artprojectgroup.es/tienda/donacion) that will help us to continue improving this plugin and create more plugins totally free for the entire WordPress community.
+Did you like and find useful **WC - APG SMS Notifications** on your website? We would appreciate a [small donation](https://artprojectgroup.com/shop/donation) that will help us to continue improving this plugin and create more plugins totally free for the entire WordPress community.
 
 == Thanks ==
-* To [Chirag Vora](https://profiles.wordpress.org/chirag740) for having inspired to create **WC - APG SMS Notifications**.
-* To all that use it.
-* All that you help to improve it.
-* All you made donations.
-* All that you encourage us with your comments.
+* To [Chirag Vora](https://profiles.wordpress.org/chirag740) for inspiring the creation of **WC - APG SMS Notifications**.
+* To all who use it.
+* All who help to improve it.
+* All who made donations.
+* All who encourage us with your comments.
 
 Thank you very much to all!

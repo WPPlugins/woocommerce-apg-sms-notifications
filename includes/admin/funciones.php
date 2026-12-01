@@ -1,46 +1,13 @@
 <?php
-//Igual no deberías poder abrirme
+// Igual no deberías poder abrirme
 defined( 'ABSPATH' ) || exit;
 
-//Comprueba si necesita el prefijo telefónico internacional
-function apg_sms_prefijo( $servicio ) {
-	$prefijo = [ 
-		"adlinks",
-		"altiria",
-		"bulkgate",
-		"bulksms",
-		"clickatell",
-		"clockwork",
-		"esebun",
-		"isms",
-		"labsmobile",
-		"mobtexting",
-		"moplet",
-		"moreify",
-		"msg91",
-		"mvaayoo",
-		"nexmo",
-		"plivo",
-		"routee",
-		"sendsms",
-		"sipdiscount",
-		"smscx",
-		"smscountry",
-		"smsdiscount",
-		"smslane",
-		"springedge",
-		"twilio",
-		"twizo",
-		"voipbuster",
-		"voipbusterpro",
-		"voipstunt",
-        "waapi",
-    ];
-	
-	return in_array( $servicio, $prefijo );
-}
-
-//Normalizamos el texto
+/**
+ * Normaliza el texto del mensaje eliminando caracteres especiales.
+ *
+ * @param string $mensaje Mensaje original.
+ * @return string Mensaje normalizado.
+ */
 function apg_sms_normaliza_mensaje( $mensaje ) {
     if ( ! apply_filters( 'apg_sms_normalize_message', true, $mensaje ) ) {
         return $mensaje;
@@ -114,21 +81,17 @@ function apg_sms_normaliza_mensaje( $mensaje ) {
 		'ù'			=> 'u', 
 		'ú'			=> 'u', 
 		'û'			=> 'u', 
-		'ý'			=> 'y',  
-		'ý'			=> 'y', 
-		'þ'			=> 'b', 
+		'ý'			=> 'y',
+		'þ'			=> 'b',
 		'ÿ'			=> 'y', 
 		'Ŕ'			=> 'R', 
 		'ŕ'			=> 'r', 
-		"`"			=> "'", 
-		"´"			=> "'", 
-		"„"			=> ",", 
 		"`"			=> "'",
-		"´"			=> "'", 
-		"“"			=> "\"", 
-		"”"			=> "\"", 
-		"´"			=> "'", 
-		"&acirc;€™"	=> "'", 
+		"´"			=> "'",
+		"„"			=> ",",
+		"“"			=> "\"",
+		"”"			=> "\"",
+		"&acirc;€™"	=> "'",
 		"{"			=> "", 
 		"~"			=> "", 
 		"–"			=> "-", 
@@ -144,70 +107,517 @@ function apg_sms_normaliza_mensaje( $mensaje ) {
 	return $mensaje;
 }
 
-//Codifica el mensaje
+/**
+ * Codifica el mensaje segun el proveedor configurado.
+ *
+ * @param string $mensaje Mensaje original.
+ * @return string Mensaje codificado.
+ */
 function apg_sms_codifica_el_mensaje( $mensaje ) {
-	return apply_filters( 'apg_sms_message_return', urlencode( html_entity_decode( $mensaje, ENT_QUOTES, "UTF-8" ) ), $mensaje);
+	global $apg_sms_settings;
+	
+	$no_urlencode	= [  // Proveedores que NO requieren urlencode
+		'msg91',
+	];
+	$proveedor		= isset( $apg_sms_settings[ 'servicio' ] ) ? $apg_sms_settings[ 'servicio' ] : '';
+	$mensaje_final	= ( in_array( $proveedor, $no_urlencode, true ) ) ? $mensaje : urlencode( $mensaje ); // Ya llega decodificado de apg_sms_envia_por()
+
+	return apply_filters( 'apg_sms_message_return', $mensaje_final, $mensaje );
 }
 
-//Procesa el teléfono y le añade, si lo necesita, el prefijo
+/**
+ * Procesa el telefono y lo deja en el formato que pide la pasarela.
+ *
+ * Hasta la 3.5.1 se quitaba el + antes de mirar nada y se decidia si el numero ya traia prefijo
+ * buscando el codigo del pais entre sus cuatro primeras cifras. Asi, el +407... de un cliente con
+ * facturacion en Francia acababa en +33407..., y un movil espanol 634... se quedaba sin prefijo
+ * porque «6341» contiene «34». Ahora se normaliza a E.164 (apg_sms_normaliza_e164) y despues se
+ * adapta al formato de la pasarela. El ajuste «prefijo» permite desactivarlo.
+ *
+ * @param WC_Order|object $pedido      Pedido de WooCommerce.
+ * @param string          $telefono    Numero de telefono original.
+ * @param string          $servicio    Identificador del proveedor.
+ * @param bool            $propietario Si es telefono del propietario.
+ * @param bool            $envio       Si es telefono de envio.
+ * @return string Numero procesado.
+ */
 function apg_sms_procesa_el_telefono( $pedido, $telefono, $servicio, $propietario = false, $envio = false ) {
+	global $apg_sms_settings;
+
 	$telefono_procesado = $telefono;
-	
-	if ( empty( $telefono_procesado ) ) { //Control
+
+	if ( empty( $telefono_procesado ) ) { // Control
 		return apply_filters( 'apg_sms_phone_return', $telefono_procesado, $pedido, $telefono, $servicio, $propietario, $envio );
 	}
-	
-	//Permite que otros plugins impidan que se procese el número de teléfono
+
+	// Permite que otros plugins impidan que se procese el número de teléfono
 	if ( apply_filters( 'apg_sms_phone_process', true, $pedido, $telefono, $servicio, $propietario, $envio ) ) {
-		$billing_country		= is_callable( [ $pedido, 'get_billing_country' ] ) ? $pedido->get_billing_country() : $pedido->billing_country;
-		$shipping_country		= is_callable( [ $pedido, 'get_shipping_country' ] ) ? $pedido->get_shipping_country() : $pedido->shipping_country;
-		$prefijo				= apg_sms_prefijo( $servicio );
-		$telefono_procesado		= str_replace( [ '+', '-' ], '', filter_var( $telefono, FILTER_SANITIZE_NUMBER_INT ) );
-		if ( substr( $telefono_procesado, 0, 2 ) == '00' ) { //Código propuesto por Marco Almeida (https://wordpress.org/support/topic/problems-sending-to-international-numbers-via-plivo/)
-			$telefono_procesado = substr( $telefono_procesado, 2 );
-		}
-		if ( ! $propietario ) {
-			if ( ( ! $envio && $billing_country && ( WC()->countries->get_base_country() != $billing_country ) || $prefijo ) ) {
-				$prefijo_internacional = apg_sms_dame_prefijo_pais( $billing_country ); //Teléfono de facturación
-			} else if ( ( $envio && $shipping_country && ( WC()->countries->get_base_country() != $shipping_country ) || $prefijo ) ) {
-				$prefijo_internacional = apg_sms_dame_prefijo_pais( $shipping_country ); //Teléfono de envío
-			}
-		} else if ( $propietario && $prefijo ) {
-			$prefijo_internacional = apg_sms_dame_prefijo_pais( WC()->countries->get_base_country() );
+		$pais_tienda = WC()->countries->get_base_country();
+		if ( $propietario ) { // El del dueño se escribe en los ajustes: su país es el de la tienda.
+			$pais = $pais_tienda;
+		} else {
+			$shipping_country	= $pedido->get_shipping_country();
+			$pais				= ( $envio && $shipping_country ) ? $shipping_country : $pedido->get_billing_country();
+			$pais				= $pais ? $pais : $pais_tienda; // Sin país de facturación, el de la tienda.
 		}
 
-		preg_match( "/(\d{1,4})[0-9.\-]+/", $telefono_procesado, $prefijo_telefonico );
-		if ( empty( $prefijo_telefonico ) ) { //Control
-			return;
-		}
-		if ( isset( $prefijo_internacional ) ) {
-			if ( strpos( strval( $prefijo_telefonico[ 1 ] ) , strval( $prefijo_internacional ) ) === false ) {
-				$telefono_procesado = $prefijo_internacional . ltrim( $telefono_procesado, '0' );
+		$modo = ( isset( $apg_sms_settings[ 'prefijo' ] ) && 'no' === $apg_sms_settings[ 'prefijo' ] ) ? 'no' : 'e164';
+		if ( 'no' === $modo ) { // Tal como lo escribió el cliente: sólo cifras, y el + inicial si lo puso.
+			$telefono_procesado = ( 0 === strpos( ltrim( (string) $telefono ), '+' ) ? '+' : '' ) . preg_replace( '/\D/', '', (string) $telefono );
+		} else {
+			$e164 = apg_sms_normaliza_e164( $telefono, $pais );
+			if ( '' === $e164 ) { // No es un número válido: no se gasta saldo en él.
+				return apply_filters( 'apg_sms_phone_return', '', $pedido, $telefono, $servicio, $propietario, $envio );
 			}
-		}
-        //Necesitan el símbolo +
-        $simbolo_mas    = [
-            "smscx",
-            "moreify",
-            "twilio"
-        ];
-        //Necesitan 00
-        $doble_cero     = [
-            "isms"
-        ];
-		if ( in_array( $servicio, $simbolo_mas ) && strpos( $telefono_procesado, "+" ) === false ) {
-			$telefono_procesado = "+" . $telefono_procesado;
-		} else if ( in_array( $servicio, $doble_cero ) && isset( $prefijo_internacional ) ) {
-			$telefono_procesado = "00" . preg_replace( '/\+/', '', $telefono_procesado );
+			$telefono_procesado = apg_sms_formatea_telefono( $e164, apg_sms_formato_de_telefono( $servicio ) );
 		}
 	}
-	
-	//Permitir que otros plugins modifiquen el teléfono devuelto
+
+	// Permitir que otros plugins modifiquen el teléfono devuelto
 	return apply_filters( 'apg_sms_phone_return', $telefono_procesado, $pedido, $telefono, $servicio, $propietario, $envio );
 }
 
-//Procesa las variables
+/**
+ * Mensajes elegidos en «Send only these messages». Sin nada elegido se envian todos, que es lo que
+ * muestra el formulario en ese caso.
+ *
+ * @param array<string,mixed> $ajustes Ajustes.
+ * @return array<int,string>
+ */
+function apg_sms_mensajes_elegidos( $ajustes ) {
+	$elegidos = ( isset( $ajustes['mensajes'] ) && is_array( $ajustes['mensajes'] ) ) ? $ajustes['mensajes'] : [];
+
+	return $elegidos ? $elegidos : [ 'todos' ];
+}
+
+/**
+ * Texto guardado de un mensaje, escapado con esc_textarea(): apg_sms_envia_por() lo decodifica antes
+ * de enviarlo. Los ajustes tienen que llegar ya traducidos con apg_sms_ajustes_traducidos().
+ *
+ * @param array<string,mixed> $ajustes Ajustes traducidos.
+ * @param string              $clave   Clave del mensaje (mensaje_recibido, un estado personalizado...).
+ * @return string
+ */
+function apg_sms_texto_del_mensaje( $ajustes, $clave ) {
+	return esc_textarea( isset( $ajustes[ $clave ] ) ? (string) $ajustes[ $clave ] : '' );
+}
+
+/**
+ * Si hay un plugin de traduccion que entienda la API de cadenas de WPML: WPML con String Translation
+ * o Polylang, que la implementa tal cual. Se mira la propia API y en el momento, no el plugin al
+ * cargar: Polylang la carga despues que nosotros y solo cuando ya tiene idiomas, y WPML sin String
+ * Translation no la tiene. Asi las cadenas se registran cuando de verdad se pueden registrar.
+ *
+ * @return bool
+ */
+function apg_sms_hay_traductor() {
+	return has_action( 'wpml_register_single_string' ) || has_filter( 'wpml_translate_single_string' ) || apg_sms_wpml_cadenas_antiguas();
+}
+
+/**
+ * Claves de los ajustes que se traducen y que tienen texto: los mensajes (los fijos y los de los
+ * estados personalizados), su plantilla DLT y su plantilla de WhatsApp (nombre, idioma y
+ * parametros). Cada idioma puede tener su propia plantilla aprobada en Meta o en el registro DLT.
+ *
+ * @param array<string,mixed> $ajustes Ajustes.
+ * @return array<int,string>
+ */
+function apg_sms_claves_traducibles( $ajustes ) {
+	$claves = [];
+	foreach ( apg_sms_claves_de_mensajes() as $mensaje ) {
+		foreach ( [ $mensaje, 'dlt_' . $mensaje, 'whatsapp_plantilla_' . $mensaje, 'whatsapp_idioma_' . $mensaje, 'whatsapp_parametros_' . $mensaje ] as $clave ) {
+			if ( isset( $ajustes[ $clave ] ) && is_string( $ajustes[ $clave ] ) && '' !== trim( $ajustes[ $clave ] ) ) {
+				$claves[] = $clave;
+			}
+		}
+	}
+
+	return $claves;
+}
+
+/**
+ * Traduce un ajuste a un idioma.
+ *
+ * Las cadenas se registran escapadas con esc_textarea() (asi lo hacen todas las versiones, y
+ * cambiarlo dejaria huerfanas las traducciones ya hechas), de modo que se buscan escapadas y se
+ * devuelven decodificadas. Sin idioma, WPML y Polylang usan el actual.
+ *
+ * @param string $texto  Texto guardado.
+ * @param string $clave  Clave del ajuste, que es el nombre de la cadena en el contexto apg_sms.
+ * @param string $idioma Codigo de idioma, o cadena vacia para el actual.
+ * @return string
+ */
+function apg_sms_traduce( $texto, $clave, $idioma = '' ) {
+	$texto     = (string) $texto;
+	$traducido = esc_textarea( $texto );
+	if ( apg_sms_hay_traductor() ) {
+		$lengua = ( '' === (string) $idioma ) ? null : (string) $idioma;
+		if ( has_filter( 'wpml_translate_single_string' ) ) { // WPML 3.2 o superior y Polylang
+			$traducido = apply_filters( 'wpml_translate_single_string', $traducido, 'apg_sms', $clave, $lengua );
+		} elseif ( apg_sms_wpml_cadenas_antiguas() ) { // API antigua de String Translation
+			$tiene_traduccion = null;
+			$traducido        = icl_translate( 'apg_sms', $clave, $traducido, false, $tiene_traduccion, $lengua );
+		}
+	}
+	$traducido = htmlspecialchars_decode( (string) $traducido, ENT_QUOTES );
+
+	/**
+	 * Permite traducir los textos del plugin con cualquier otro plugin de traduccion.
+	 *
+	 * @since 4.0.2
+	 *
+	 * @param string $traducido Texto ya traducido por WPML o Polylang, o el original.
+	 * @param string $clave     Clave del ajuste (mensaje_recibido, dlt_mensaje_recibido, whatsapp_plantilla_mensaje_recibido...).
+	 * @param string $idioma    Idioma pedido: el del pedido, el principal del sitio o vacio.
+	 * @param string $texto     Texto original guardado en los ajustes.
+	 */
+	$traducido = (string) apply_filters( 'apg_sms_translate_setting', $traducido, $clave, (string) $idioma, $texto );
+
+	return apg_sms_sanea_texto( $clave, $traducido ); // La traduccion pasa por la misma regla que el original al guardarlo.
+}
+
+/**
+ * Los ajustes con todos sus textos traducidos a un idioma.
+ *
+ * @param array<string,mixed> $ajustes Ajustes.
+ * @param string              $idioma  Codigo de idioma, o cadena vacia para el actual.
+ * @return array<string,mixed>
+ */
+function apg_sms_ajustes_traducidos( $ajustes, $idioma ) {
+	$ajustes = (array) $ajustes;
+	foreach ( apg_sms_claves_traducibles( $ajustes ) as $clave ) {
+		$ajustes[ $clave ] = apg_sms_traduce( $ajustes[ $clave ], $clave, $idioma );
+	}
+
+	return $ajustes;
+}
+
+/**
+ * Idioma en el que se hizo un pedido: el que guarda WooCommerce Multilingual (WPML) o Polylang for
+ * WooCommerce. Vacio si no lo sabe ninguno, y entonces se usa el idioma actual.
+ *
+ * @param WC_Order $pedido Pedido.
+ * @return string
+ */
+function apg_sms_idioma_del_pedido( $pedido ) {
+	$idioma = '';
+	if ( $pedido instanceof WC_Order ) {
+		$idioma = (string) $pedido->get_meta( 'wpml_language', true ); // WooCommerce Multilingual
+		if ( '' === $idioma && class_exists( 'PLLWC_Data_Store' ) ) { // Polylang for WooCommerce, tambien con HPOS
+			try {
+				$idioma = (string) PLLWC_Data_Store::load( 'order_language' )->get_language( $pedido->get_id() );
+			} catch ( Exception $error ) {
+				$idioma = '';
+			}
+		}
+	}
+
+	/**
+	 * Permite indicar el idioma del pedido cuando lo guarda otro plugin de traduccion.
+	 *
+	 * @since 4.0.2
+	 *
+	 * @param string        $idioma Codigo de idioma, o cadena vacia si no se sabe.
+	 * @param WC_Order|null $pedido Pedido.
+	 */
+	return (string) apply_filters( 'apg_sms_order_language', $idioma, $pedido );
+}
+
+/**
+ * Idioma de los mensajes al propietario: el principal del sitio, sea cual sea el del cliente.
+ *
+ * @return string
+ */
+function apg_sms_idioma_del_propietario() {
+	$idioma = apg_sms_hay_traductor() ? (string) apply_filters( 'wpml_default_language', null ) : '';
+
+	/**
+	 * Permite cambiar el idioma de los mensajes al propietario.
+	 *
+	 * @since 4.0.2
+	 *
+	 * @param string $idioma Codigo de idioma, o cadena vacia para el actual.
+	 */
+	return (string) apply_filters( 'apg_sms_owner_language', $idioma );
+}
+
+/**
+ * Telefonos del propietario, separados por | en los ajustes, ya en el formato de la pasarela.
+ *
+ * @param WC_Order            $pedido  Pedido.
+ * @param array<string,mixed> $ajustes Ajustes.
+ * @return array<int,string>
+ */
+function apg_sms_telefonos_del_propietario( $pedido, $ajustes ) {
+	$telefonos = [];
+	foreach ( explode( '|', (string) $ajustes['telefono'] ) as $telefono ) {
+		$telefonos = array_merge( $telefonos, (array) apg_sms_procesa_el_telefono( $pedido, $telefono, $ajustes['servicio'], true ) ); // apg_sms_phone_return puede devolver varios
+	}
+
+	return array_values( array_filter( $telefonos ) );
+}
+
+/**
+ * Valor del campo elegido como movil de envio.
+ *
+ * Los campos de WooCommerce se leen con su getter (shipping_phone es una propiedad del pedido, no
+ * un metadato). Los que anaden otros plugins al checkout los guarda WooCommerce como metadato con
+ * guion bajo delante; algunos plugins los guardan sin el.
+ *
+ * @param WC_Order $pedido Pedido.
+ * @param string   $campo  Campo elegido en los ajustes.
+ * @return string
+ */
+function apg_sms_campo_de_envio( $pedido, $campo ) {
+	$campo = (string) $campo;
+	if ( '' === $campo ) {
+		return '';
+	}
+	if ( 0 === strpos( $campo, 'shipping_' ) && is_callable( [ $pedido, 'get_' . $campo ] ) ) {
+		return (string) $pedido->{ 'get_' . $campo }();
+	}
+	$valor = $pedido->get_meta( '_' . $campo, true );
+	if ( '' === $valor || null === $valor ) {
+		$valor = $pedido->get_meta( $campo, true );
+	}
+
+	return is_scalar( $valor ) ? (string) $valor : '';
+}
+
+/**
+ * Envia un mensaje al cliente: a sus telefonos de facturacion y de envio (si no es internacional o
+ * se permite) y a su chat de Telegram, que no depende del pais.
+ *
+ * @param array<string,mixed> $ajustes  Ajustes completos.
+ * @param WC_Order            $pedido   Pedido.
+ * @param string              $mensaje  Mensaje ya con las variables sustituidas.
+ * @param string              $estado   Estado del pedido o mensaje_nota.
+ * @param array<string,mixed> $contexto Datos del envio.
+ * @return void
+ */
+function apg_sms_envia_al_cliente( $ajustes, $pedido, $mensaje, $estado, $contexto ) {
+	$pais          = $pedido->get_billing_country();
+	$internacional = $pais && WC()->countries->get_base_country() !== $pais; // Sin pais de facturacion se toma por nacional
+	if ( ! $internacional || '1' === (string) $ajustes['internacional'] ) {
+		$telefonos = array_filter( (array) apg_sms_procesa_el_telefono( $pedido, $pedido->get_billing_phone(), $ajustes['servicio'] ) );
+		foreach ( $telefonos as $telefono ) {
+			apg_sms_envia( $ajustes, $telefono, $mensaje, $estado, false, $contexto ); // Telefono(s) de facturacion
+		}
+		if ( '1' === (string) $ajustes['envio'] ) {
+			$telefono_envio = apg_sms_procesa_el_telefono( $pedido, apg_sms_campo_de_envio( $pedido, $ajustes['campo_envio'] ), $ajustes['servicio'], false, true );
+			if ( ! empty( $telefono_envio ) && is_string( $telefono_envio ) && ! in_array( $telefono_envio, $telefonos, true ) ) {
+				apg_sms_envia( $ajustes, $telefono_envio, $mensaje, $estado, false, $contexto ); // Telefono de envio
+			}
+		}
+	}
+	apg_sms_envia_telegram( $ajustes, $mensaje, $estado, false, $pedido );
+}
+
+/**
+ * Normaliza un número a E.164 (+ código de país + número nacional, de 8 a 15 cifras).
+ *
+ * - Si el cliente lo escribió con + o con 00 delante, ya es internacional y se respeta tal cual,
+ *   sea del país que sea: un cliente con facturación en Francia puede tener un móvil rumano.
+ * - Si no, es un número nacional del país de la pista (el de facturación, o el de la tienda): se
+ *   quita el prefijo troncal (el 0 inicial, el 8 ruso, el 06 húngaro...) y se pone el código.
+ * - Si empieza por el código del país y es más largo de lo que puede medir un número nacional de
+ *   ese país, es que el cliente puso el código sin el +: no se duplica.
+ *
+ * @param string $telefono Número tal como se escribió.
+ * @param string $pais     Código ISO del país que sirve de pista.
+ * @return string Número en E.164 o cadena vacía si no es válido.
+ */
+function apg_sms_normaliza_e164( $telefono, $pais = '' ) {
+	$texto	= str_replace( '(0)', '', (string) $telefono ); // +44 (0)7911...: ese 0 no se marca desde fuera.
+	$texto	= preg_replace( '/[^\d+]/', '', $texto );
+	$pais	= strtoupper( (string) $pais );
+
+	$internacional	= ( 0 === strpos( $texto, '+' ) );
+	$digitos		= preg_replace( '/\D/', '', $texto );
+	if ( ! $internacional && 0 === strpos( $digitos, '00' ) ) {
+		$internacional	= true;
+		$digitos		= substr( $digitos, 2 );
+	}
+
+	if ( $internacional ) {
+		$resultado = apg_sms_e164_valido( $digitos ) ? '+' . $digitos : '';
+
+		return (string) apply_filters( 'apg_sms_phone_e164', $resultado, $telefono, $pais );
+	}
+
+	$prefijo = apg_sms_dame_prefijo_pais( $pais );
+	if ( '' === $prefijo || '' === $digitos ) { // Sin país conocido no hay forma de completarlo.
+		return (string) apply_filters( 'apg_sms_phone_e164', '', $telefono, $pais );
+	}
+
+	if ( '1' === $prefijo[0] ) { // Plan de numeración norteamericano: el código es 1 y el resto es prefijo de zona.
+		if ( 11 === strlen( $digitos ) && '1' === $digitos[0] ) {
+			$digitos = substr( $digitos, 1 ); // 1 de larga distancia.
+		} elseif ( 7 === strlen( $digitos ) && 4 === strlen( $prefijo ) ) {
+			$digitos = substr( $prefijo, 1 ) . $digitos; // Número local de un territorio: se le pone su prefijo de zona.
+		}
+		$resultado = ( 10 === strlen( $digitos ) ) ? '+1' . $digitos : '';
+
+		return (string) apply_filters( 'apg_sms_phone_e164', $resultado, $telefono, $pais );
+	}
+
+	$longitudes = apg_sms_longitudes_nacionales( $pais );
+	if ( 0 === strpos( $digitos, $prefijo ) ) { // ¿Lo escribió con el código pero sin el +?
+		$resto = substr( $digitos, strlen( $prefijo ) );
+		if ( $longitudes ) {
+			$ya_lo_lleva = strlen( $digitos ) > $longitudes[1] && strlen( $resto ) >= $longitudes[0] && strlen( $resto ) <= $longitudes[1];
+		} else {
+			$ya_lo_lleva = strlen( $digitos ) >= 11; // País sin tabla: ningún número nacional suele llegar a 11 cifras.
+		}
+		if ( $ya_lo_lleva ) {
+			$resultado = apg_sms_e164_valido( $digitos ) ? '+' . $digitos : '';
+
+			return (string) apply_filters( 'apg_sms_phone_e164', $resultado, $telefono, $pais );
+		}
+	}
+
+	$nacional	= apg_sms_quita_prefijo_troncal( $digitos, $pais );
+	$resultado	= ( '' !== $nacional && apg_sms_e164_valido( $prefijo . $nacional ) ) ? '+' . $prefijo . $nacional : '';
+
+	/**
+	 * Permite corregir la normalización de un número.
+	 *
+	 * @param string $resultado Número en E.164, o cadena vacía si no se considera válido.
+	 * @param string $telefono  Número tal como se escribió.
+	 * @param string $pais      País usado como pista.
+	 */
+	return (string) apply_filters( 'apg_sms_phone_e164', $resultado, $telefono, $pais );
+}
+
+/**
+ * Comprueba la forma de un número E.164 sin el +: de 8 a 15 cifras y sin empezar por 0.
+ *
+ * @param string $digitos Cifras.
+ * @return bool
+ */
+function apg_sms_e164_valido( $digitos ) {
+	return (bool) preg_match( '/^[1-9]\d{7,14}$/', (string) $digitos );
+}
+
+/**
+ * Quita el prefijo troncal: lo que se marca delante dentro del país y no desde fuera.
+ *
+ * @param string $digitos Número nacional.
+ * @param string $pais    Código ISO del país.
+ * @return string Número nacional significativo.
+ */
+function apg_sms_quita_prefijo_troncal( $digitos, $pais ) {
+	if ( in_array( $pais, [ 'IT', 'SM', 'VA' ], true ) ) { // En Italia el 0 de los fijos forma parte del número.
+		return $digitos;
+	}
+	if ( in_array( $pais, [ 'RU', 'KZ', 'BY' ], true ) && 11 === strlen( $digitos ) && '8' === $digitos[0] ) {
+		return substr( $digitos, 1 );
+	}
+	if ( 'LT' === $pais && 9 === strlen( $digitos ) && '8' === $digitos[0] ) {
+		return substr( $digitos, 1 );
+	}
+	if ( 'HU' === $pais && 0 === strpos( $digitos, '06' ) ) {
+		return substr( $digitos, 2 );
+	}
+
+	return ltrim( $digitos, '0' );
+}
+
+/**
+ * Longitud mínima y máxima del número nacional significativo (sin prefijo troncal) de los países
+ * en los que el plugin tiene más uso. Sirve para saber si un número que empieza por el código del
+ * país ya lo incluye. Ampliable con el filtro apg_sms_national_lengths.
+ *
+ * @param string $pais Código ISO del país.
+ * @return array<int,int>|null [ mínima, máxima ] o null si no se conoce.
+ */
+function apg_sms_longitudes_nacionales( $pais ) {
+	$longitudes = apply_filters( 'apg_sms_national_lengths', [
+		'AE' => [ 8, 9 ], 'AR' => [ 10, 11 ], 'AT' => [ 6, 12 ], 'AU' => [ 9, 9 ], 'BE' => [ 8, 9 ],
+		'BG' => [ 8, 9 ], 'BO' => [ 8, 8 ], 'BR' => [ 10, 11 ], 'CH' => [ 9, 9 ], 'CL' => [ 9, 9 ],
+		'CN' => [ 11, 11 ], 'CO' => [ 10, 10 ], 'CR' => [ 8, 8 ], 'CY' => [ 8, 8 ], 'CZ' => [ 9, 9 ],
+		'DE' => [ 6, 11 ], 'DK' => [ 8, 8 ], 'EC' => [ 8, 9 ], 'EE' => [ 7, 8 ], 'EG' => [ 9, 10 ],
+		'ES' => [ 9, 9 ], 'FI' => [ 6, 10 ], 'FR' => [ 9, 9 ], 'GB' => [ 9, 10 ], 'GR' => [ 10, 10 ],
+		'GT' => [ 8, 8 ], 'HK' => [ 8, 8 ], 'HR' => [ 8, 9 ], 'HU' => [ 8, 9 ], 'ID' => [ 9, 12 ],
+		'IE' => [ 7, 9 ], 'IL' => [ 8, 9 ], 'IN' => [ 10, 10 ], 'IT' => [ 6, 11 ], 'JP' => [ 9, 10 ],
+		'KE' => [ 9, 9 ], 'KR' => [ 8, 10 ], 'LT' => [ 8, 8 ], 'LU' => [ 6, 11 ], 'LV' => [ 8, 8 ],
+		'MA' => [ 9, 9 ], 'MT' => [ 8, 8 ], 'MX' => [ 10, 10 ], 'MY' => [ 9, 10 ], 'NG' => [ 8, 10 ],
+		'NL' => [ 9, 9 ], 'NO' => [ 8, 8 ], 'NZ' => [ 8, 10 ], 'PA' => [ 7, 8 ], 'PE' => [ 8, 9 ],
+		'PH' => [ 10, 10 ], 'PK' => [ 9, 10 ], 'PL' => [ 9, 9 ], 'PT' => [ 9, 9 ], 'PY' => [ 9, 9 ],
+		'RO' => [ 9, 9 ], 'RS' => [ 8, 9 ], 'RU' => [ 10, 10 ], 'SA' => [ 9, 9 ], 'SE' => [ 7, 10 ],
+		'SG' => [ 8, 8 ], 'SI' => [ 8, 8 ], 'SK' => [ 9, 9 ], 'SV' => [ 8, 8 ], 'TH' => [ 8, 9 ],
+		'TR' => [ 10, 10 ], 'UA' => [ 9, 9 ], 'UY' => [ 8, 8 ], 'VE' => [ 10, 10 ], 'VN' => [ 9, 10 ],
+		'ZA' => [ 9, 9 ],
+	] );
+
+	return ( isset( $longitudes[ $pais ] ) && is_array( $longitudes[ $pais ] ) && 2 === count( $longitudes[ $pais ] ) ) ? array_map( 'intval', array_values( $longitudes[ $pais ] ) ) : null;
+}
+
+/**
+ * Formato de número que pide cada pasarela.
+ *
+ * @param string $servicio Identificador de la pasarela.
+ * @return string e164, international o zeros.
+ */
+function apg_sms_formato_de_telefono( $servicio ) {
+	$pasarela = APG_SMS_Gateways::get( $servicio );
+	if ( $pasarela ) {
+		return $pasarela->get_phone_format();
+	}
+	if ( 'smscx' === $servicio ) { // Necesita el símbolo +
+		return 'e164';
+	}
+	if ( 'isms' === $servicio ) { // Necesita 00
+		return 'zeros';
+	}
+
+	return 'international';
+}
+
+/**
+ * Escribe un número E.164 en el formato que pide la pasarela.
+ *
+ * @param string $e164    Número con +.
+ * @param string $formato e164, international o zeros.
+ * @return string
+ */
+function apg_sms_formatea_telefono( $e164, $formato ) {
+	$digitos = ltrim( (string) $e164, '+' );
+	if ( 'e164' === $formato ) {
+		return '+' . $digitos;
+	}
+	if ( 'zeros' === $formato ) {
+		return '00' . $digitos;
+	}
+
+	return $digitos;
+}
+
+/**
+ * Procesa variables personalizadas en el mensaje.
+ *
+ * @param string          $mensaje   Mensaje base.
+ * @param WC_Order|object $pedido    Pedido de WooCommerce.
+ * @param string          $variables Variables personalizadas definidas.
+ * @param string          $nota      Nota del cliente.
+ * @return string Mensaje con variables sustituidas.
+ */
 function apg_sms_procesa_variables( $mensaje, $pedido, $variables, $nota = '' ) {
+	// Permitir que otros plugins modifiquen el mensaje devuelto
+	return apply_filters( 'apg_sms_message' , apg_sms_sustituye_variables( $mensaje, $pedido, $variables, $nota ) , $pedido->get_id() );
+}
+
+/**
+ * Sustituye las variables de un texto sin pasar por el filtro apg_sms_message: lo usan tambien los
+ * parametros de las plantillas de WhatsApp, que son fragmentos y no el mensaje entero.
+ *
+ * @param string          $mensaje   Texto con variables.
+ * @param WC_Order|object $pedido    Pedido de WooCommerce.
+ * @param string          $variables Variables personalizadas definidas.
+ * @param string          $nota      Nota del cliente.
+ * @return string Texto con las variables sustituidas.
+ */
+function apg_sms_sustituye_variables( $mensaje, $pedido, $variables, $nota = '' ) {
 	global $apg_sms_settings;
 
 	$apg_sms = [ 
@@ -227,7 +637,7 @@ function apg_sms_procesa_variables( $mensaje, $pedido, $variables, $nota = '' ) 
 		"order_product",
 		"shipping_method", 
     ];
-	$apg_sms_variables = [ //Hay que añadirles un guión
+	$apg_sms_variables = [ // Hay que añadirles un guión
 		"order_key", 
 		"billing_first_name", 
 		"billing_last_name", 
@@ -264,19 +674,31 @@ function apg_sms_procesa_variables( $mensaje, $pedido, $variables, $nota = '' ) 
 		"\r" 
     ], "\n", $variables ) );
 
-	$numero_de_pedido		= is_callable( [ $pedido, 'get_id' ] ) ? $pedido->get_id() : $pedido->id;
-	$variables_de_pedido	= get_post_custom( $numero_de_pedido ); //WooCommerce 2.1
-	
-	preg_match_all( "/%(.*?)%/", $mensaje, $busqueda );
+	// Variables sin getter en el pedido: se calculan como lo hacia WooCommerce con las propiedades antiguas, sin pasar por ellas.
+	$tax_display_cart = get_option( 'woocommerce_tax_display_cart' );
+	$sin_getter       = [
+		"tax_display_cart"		=> $tax_display_cart,
+		"display_totals_ex_tax"	=> 'excl' === $tax_display_cart,
+		"display_cart_ex_tax"	=> 'excl' === $tax_display_cart,
+		"customer_message"		=> $pedido->get_customer_note(),
+		"post_status"			=> 'wc-' . $pedido->get_status(),
+	];
 
-	foreach ( $busqueda[ 1 ] as $variable ) { 
-		$variable = strtolower( $variable );
+    preg_match_all( "/%(.*?)%/", $mensaje, $busqueda );
 
-		if ( !in_array( $variable, $apg_sms ) && !in_array( $variable, $apg_sms_variables ) && !in_array( $variable, $variables_personalizadas ) ) {
+	foreach ( array_unique( $busqueda[ 1 ] ) as $variable_original ) {
+		$variable = strtolower( $variable_original ); // Las estandar, sin distinguir mayusculas
+
+		if ( ! in_array( $variable, $apg_sms, true ) && ! in_array( $variable, $apg_sms_variables, true ) ) {
+			if ( in_array( $variable_original, $variables_personalizadas, true ) ) { // Las personalizadas son metadatos del pedido: se respetan sus mayusculas
+				$valor   = $pedido->get_meta( $variable_original, true );
+				$mensaje = str_replace( "%" . $variable_original . "%", is_scalar( $valor ) ? (string) $valor : '', $mensaje );
+			}
+
 			continue;
 		}
 
-		$especiales = [  //Variables especiales (no éstandar y no personalizadas)
+		$especiales = [  // Variables especiales (no éstandar y no personalizadas)
 			"order_date", 
 			"modified_date", 
 			"shop_name", 
@@ -287,51 +709,72 @@ function apg_sms_procesa_variables( $mensaje, $pedido, $variables, $nota = '' ) 
 			"shipping_method_title", 
         ];
 		
-		if ( ! in_array( $variable, $especiales ) ) {
-			if ( in_array( $variable, $apg_sms ) ) {
-				$mensaje = str_replace( "%" . $variable . "%", is_callable( [ $pedido, 'get_' . $variable ] ) ? $pedido->{'get_' . $variable}() : $pedido->$variable, $mensaje ); //Variables estándar - Objeto
-			} else if ( in_array( $variable, $apg_sms_variables ) ) {
-				$mensaje = str_replace( "%" . $variable . "%", $variables_de_pedido[ "_" . $variable ][ 0 ], $mensaje ); //Variables estándar - Array
-			} else if ( isset( $variables_de_pedido[ $variable ] ) || in_array( $variable, $variables_personalizadas ) ) {
-				$mensaje = str_replace( "%" . $variable . "%", $variables_de_pedido[ $variable ][ 0 ], $mensaje ); //Variables de pedido y personalizadas
+		if ( ! in_array( $variable, $especiales, true ) ) {
+			if ( in_array( $variable, $apg_sms, true ) ) {
+				$valor   = array_key_exists( $variable, $sin_getter ) ? $sin_getter[ $variable ] : ( is_callable( [ $pedido, 'get_' . $variable ] ) ? $pedido->{'get_' . $variable}() : '' );
+				$mensaje = str_replace( "%" . $variable_original . "%", is_scalar( $valor ) ? (string) $valor : '', $mensaje ); // Variables estándar - Objeto
+			} elseif ( in_array( $variable, $apg_sms_variables, true ) ) {
+				// Getters del objeto pedido (compatibles con HPOS). Algunas variables no siguen el patrón get_{variable}.
+				$mapa_getters	= [
+					"order_total"			=> "get_total",
+					"order_tax"				=> "get_total_tax",
+					"order_shipping"		=> "get_shipping_total",
+					"order_shipping_tax"	=> "get_shipping_tax",
+					"cart_discount"			=> "get_discount_total",
+				];
+				if ( isset( $mapa_getters[ $variable ] ) && is_callable( [ $pedido, $mapa_getters[ $variable ] ] ) ) {
+					$valor = $pedido->{ $mapa_getters[ $variable ] }(); // order_total, order_tax, etc.
+				} elseif ( is_callable( [ $pedido, 'get_' . $variable ] ) ) {
+					$valor = $pedido->{ 'get_' . $variable }(); // billing_*, shipping_*, order_key, payment_method...
+				} else {
+					$valor = '';
+				}
+				$mensaje = str_replace( "%" . $variable_original . "%", is_scalar( $valor ) ? (string) $valor : '', $mensaje ); // Variables estándar - Objeto
 			}
-		} else if ( $variable == "order_date" || $variable == "modified_date" ) {
-			$mensaje = str_replace( "%" . $variable . "%", date_i18n( woocommerce_date_format(), strtotime( $pedido->$variable ) ), $mensaje );
-		} else if ( $variable == "shop_name" ) {
-			$mensaje = str_replace( "%" . $variable . "%", get_bloginfo( 'name' ), $mensaje );
-		} else if ( $variable == "note" ) {
-			$mensaje = str_replace( "%" . $variable . "%", $nota, $mensaje );
-		} else if ( $variable == "id" ) {
-			$mensaje = str_replace( "%" . $variable . "%", $pedido->get_order_number(), $mensaje );
-		} else if ( $variable == "order_discount" ) {
-			$mensaje = str_replace( "%" . $variable . "%", $pedido->get_discount_total(), $mensaje );
-		} else if ( $variable == "shipping_method_title" ) {
-			$mensaje = str_replace( "%" . $variable . "%", $pedido->get_shipping_method(), $mensaje );
-		} else if ( $variable == "order_product" ) {
-			$nombre		= '';
+		} elseif ( $variable == "order_date" || $variable == "modified_date" ) {
+			// Con HPOS el pedido ya no es una entrada: las fechas se piden por su getter.
+			$getter	= ( "order_date" === $variable ) ? 'get_date_created' : 'get_date_modified';
+			$fecha	= $pedido->{ $getter }();
+			$mensaje = str_replace( "%" . $variable_original . "%", ( $fecha instanceof WC_DateTime ) ? date_i18n( wc_date_format(), $fecha->getTimestamp() ) : '', $mensaje );
+		} elseif ( $variable == "shop_name" ) {
+			$mensaje = str_replace( "%" . $variable_original . "%", get_bloginfo( 'name' ), $mensaje );
+		} elseif ( $variable == "note" ) {
+			$mensaje = str_replace( "%" . $variable_original . "%", $nota, $mensaje );
+		} elseif ( $variable == "id" ) {
+			$mensaje = str_replace( "%" . $variable_original . "%", $pedido->get_order_number(), $mensaje );
+		} elseif ( $variable == "order_discount" ) {
+			$mensaje = str_replace( "%" . $variable_original . "%", $pedido->get_discount_total(), $mensaje );
+		} elseif ( $variable == "shipping_method_title" ) {
+			$mensaje = str_replace( "%" . $variable_original . "%", $pedido->get_shipping_method(), $mensaje );
+		} elseif ( $variable == "order_product" ) {
+			$nombre		= ''; // Pedido sin lineas: nada que nombrar
 			$productos	= $pedido->get_items();
-			if ( ! isset( $apg_sms_settings[ 'productos' ] ) || $apg_sms_settings[ 'productos' ] != 1 ) {
+			if ( $productos && ( ! isset( $apg_sms_settings[ 'productos' ] ) || '1' !== (string) $apg_sms_settings[ 'productos' ] ) ) {
 				$nombre = $productos[ key( $productos ) ][ 'name' ];
-				if ( strlen( $nombre ) > 10 ) {
-					$nombre = substr( $nombre, 0, 10 ) . "...";
+				if ( mb_strlen( $nombre ) > 10 ) { // Por caracteres: cortar por bytes parte las letras con tilde
+					$nombre = mb_substr( $nombre, 0, 10 ) . "...";
 				}
 				if ( count( $productos ) > 1 ) {
 					$nombre .= " (+" .  ( count( $productos ) - 1 ) .")";
 				}
-			} else {
+			} elseif ( $productos ) {
 				foreach ( $productos as $producto ) {
 					$nombre .= $producto[ 'quantity' ] . " x " . $producto[ 'name' ] . "\r\n";
 				}
 			}
-			$mensaje = str_replace( "%" . $variable . "%", $nombre, $mensaje );
+			$mensaje = str_replace( "%" . $variable_original . "%", $nombre, $mensaje );
 		}
 	}
 	
-	//Permitir que otros plugins modifiquen el mensaje devuelto
-	return apply_filters( 'apg_sms_message' , $mensaje , $numero_de_pedido );
+	return $mensaje;
 }
 
-//Devuelve el código de prefijo del país
+/**
+ * Devuelve el prefijo telefonico internacional del pais.
+ *
+ * @param string $pais Codigo de pais ISO2.
+ * @return string Prefijo telefonico.
+ */
 function apg_sms_dame_prefijo_pais( $pais = '' ) {
 	$paises = [ 
 		'AC' => '247', 
@@ -394,9 +837,7 @@ function apg_sms_dame_prefijo_pais( $pais = '' ) {
 		'DJ' => '253', 
 		'DK' => '45', 
 		'DM' => '1767', 
-		'DO' => '1809', 
-		'DO' => '1829', 
-		'DO' => '1849', 
+		'DO' => '1809',
 		'DZ' => '213', 
 		'EC' => '593', 
 		'EE' => '372', 
@@ -515,8 +956,7 @@ function apg_sms_dame_prefijo_pais( $pais = '' ) {
 		'PK' => '92', 
 		'PL' => '48', 
 		'PM' => '508', 
-		'PR' => '1787', 
-		'PR' => '1939', 
+		'PR' => '1787',
 		'PS' => '970', 
 		'PT' => '351', 
 		'PW' => '680', 
@@ -573,8 +1013,7 @@ function apg_sms_dame_prefijo_pais( $pais = '' ) {
 		'US' => '1', 
 		'UY' => '598', 
 		'UZ' => '998', 
-		'VA' => '379', 
-		'VA' => '39', 
+		'VA' => '379',
 		'VC' => '1784', 
 		'VE' => '58', 
 		'VG' => '1284', 
@@ -587,9 +1026,7 @@ function apg_sms_dame_prefijo_pais( $pais = '' ) {
 		'XD' => '888', 
 		'XG' => '881', 
 		'XL' => '883', 
-		'XN' => '857', 
-		'XN' => '858', 
-		'XN' => '870', 
+		'XN' => '870',
 		'XP' => '878', 
 		'XR' => '979', 
 		'XS' => '808', 
@@ -602,5 +1039,5 @@ function apg_sms_dame_prefijo_pais( $pais = '' ) {
 		'ZW' => '263' 
     ];
 
-	return ( $pais == '' ) ? $paises : ( isset( $paises[ $pais ] ) ? $paises[ $pais ] : '' );
+	return ( '' === $pais ) ? '' : ( isset( $paises[ $pais ] ) ? $paises[ $pais ] : '' );
 }
